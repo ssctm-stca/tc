@@ -1,0 +1,39 @@
+// STCA 班級交流空間 — Firestore Security Rules (v5.3.9)
+// 用法：Firebase Console → Firestore Database → 規則 → 貼上成份檔案 → 發佈。
+// 未貼上呢份規則之前，舊規則可能容許任何人直接讀寫資料庫，
+// 就算網頁已經改用 Firebase Auth 登入，資料庫本身都仲係唔安全。
+// 貼上之後，只有經 Firebase Auth 登入嘅用戶先可以讀寫以下集合，
+// 未登入嘅人（包括改 sessionStorage 扮管理員嘅人）會被 Firestore 伺服器直接拒絕。
+//
+// 注意：呢份規則只係驗證「有冇登入」，唔係驗證「係咪管理員」。
+// 管理員同學生嘅分別仍然由網頁入面嘅成員名單決定，
+// 但未登入就完全讀寫唔到，已經可以防止 sessionStorage 冒充。
+// 如果想做到伺服器級別嘅管理員專用寫入，
+// 要喺 Firebase Admin SDK 設定 custom claims，再喺規則度檢查
+// request.auth.token.admin == true — 嗰個要另外用伺服器工具做，唔可以淨係靠網頁。
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 全班共用狀態（成員、貼文、功課、最新消息等）+ 相簿分段檔案
+    match /stca_class_hub/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // 相簿後備集合
+    match /stca_gallery_files/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // 推播通知 token（每部裝置寫自己嘅 token）
+    match /stca_push_tokens/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // 其他集合一律拒絕
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
